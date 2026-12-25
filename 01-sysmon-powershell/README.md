@@ -32,7 +32,7 @@ https://raw.githubusercontent.com/SwiftOnSecurity/sysmon-config/master/sysmoncon
 
 ### 3. Install Sysmon
 
-In the Sysmon folder, right-click, open Terminal and type:
+In the Sysmon folder, right-click, open Terminal (as Administrator) and type:
 
 ```powershell
 .\Sysmon64.exe -accepteula -i sysmonconfig-export.xml
@@ -59,7 +59,7 @@ We are going to do a simple test for our Sysmon here, which will be a little enc
 
 ### 5. Encode the command
 
-So now in any CMD just type this, no admin needed:
+So now in any PowerShell window just type this, no admin needed:
 
 ```powershell
 $cmd = 'Write-Output "Hello from SecLabs"'
@@ -101,3 +101,42 @@ Now boom, we caught our own attack:
 | ParentImage | `powershell.exe` | What launched it. In a real attack this is often Word, Excel or `wscript.exe`, which is far more suspicious |
 | IntegrityLevel | High | Because my window was admin |
 
+## Detection rule
+
+Now we will have to write a Sigma rule in order to catch this kind of encoded commands. The rule is also saved as [`detection.yml`](detection.yml).
+
+```yaml
+title: PowerShell Encoded Command Execution
+id: 9464868f-6888-4e91-bf33-f9d98022b8d0
+status: experimental
+description: Detects PowerShell started with -EncodedCommand (or a short form) to hide what it runs.
+author: Naz
+date: 2026-12-24
+tags:
+    - attack.execution
+    - attack.t1059.001
+    - attack.defense-evasion
+    - attack.t1027.010
+logsource:
+    product: windows
+    category: process_creation
+detection:
+    selection_img:
+        - Image|endswith:
+            - '\powershell.exe'
+            - '\pwsh.exe'
+        - OriginalFileName:
+            - 'PowerShell.EXE'
+            - 'pwsh.dll'
+    selection_cli:
+        CommandLine|contains:
+            - ' -EncodedCommand '
+            - ' -enc '
+            - ' -e '
+    condition: selection_img and selection_cli
+falsepositives:
+    - Some admin tools and SCCM scripts use encoded commands legitimately
+level: medium
+```
+
+> Okay, now yes it is written. Now we cannot directly run this in an actual application. We must use this by converting this into a query for whatever SIEM we have, and the SIEM runs it.
