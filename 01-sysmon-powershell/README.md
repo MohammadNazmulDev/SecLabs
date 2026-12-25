@@ -52,3 +52,52 @@ INFO copied binary to C:\WINDOWS\sysmon64.exe
 - The altitude `385201` is its spot in the filesystem filter stack, the same way EDR tools hook in.
 
 Basically, we have a tiny little SOC now.
+
+## What I ran
+
+We are going to do a simple test for our Sysmon here, which will be a little encoded command. Attackers use `-EncodedCommand` to hide what they run, and PowerShell expects it as Base64 of UTF-16LE text, and that's what `Unicode` means.
+
+### 5. Encode the command
+
+So now in any CMD just type this, no admin needed:
+
+```powershell
+$cmd = 'Write-Output "Hello from SecLabs"'
+$enc = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($cmd))
+$enc
+```
+
+It will return a Base64 string.
+
+### 6. Run the encoded command
+
+So after that we can easily call on the command now via this command:
+
+```powershell
+PS C:\Users\user\Desktop\Sysmon> powershell.exe -NoProfile -EncodedCommand $enc
+Hello From SecLabs
+```
+
+> `-NoProfile` just means it will open PowerShell with none of your personal settings in it.
+
+Now we will go in and view the event and see if we caught it or not!
+
+## What I found
+
+### 7. Open the Sysmon log
+
+Press **Win+R**, type `eventvwr.msc`, press **Enter**, then in the left pane open **Applications and Services Logs > Microsoft > Windows > Sysmon > Operational**.
+
+### 8. Find the event
+
+Now you will see a ton of processes and we don't need that. We just need to click **Filter Current Log** and type `1` in `<All Event IDs>`. Now even with that I could not find what I needed, so I clicked **Find** and put `Encoded` and got exactly the process.
+
+Now boom, we caught our own attack:
+
+| Field | Value | Why it matters |
+|-------|-------|----------------|
+| Image | `powershell.exe` | The program that ran |
+| CommandLine | `-NoProfile -EncodedCommand VwByAGkA...` | The red flag |
+| ParentImage | `powershell.exe` | What launched it. In a real attack this is often Word, Excel or `wscript.exe`, which is far more suspicious |
+| IntegrityLevel | High | Because my window was admin |
+
