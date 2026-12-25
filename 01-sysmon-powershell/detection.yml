@@ -1,0 +1,31 @@
+title: PowerShell Encoded Command Execution
+id: 9464868f-6888-4e91-bf33-f9d98022b8d0
+status: experimental
+description: Detects PowerShell started with -EncodedCommand (or a short form) to hide what it runs.
+author: Naz
+date: 2026-12-24
+tags:
+    - attack.execution
+    - attack.t1059.001
+    - attack.defense-evasion
+    - attack.t1027.010
+logsource:
+    product: windows
+    category: process_creation
+detection:
+    selection_img:
+        - Image|endswith:
+            - '\powershell.exe'
+            - '\pwsh.exe'
+        - OriginalFileName:
+            - 'PowerShell.EXE'
+            - 'pwsh.dll'
+    selection_cli:
+        CommandLine|contains:
+            - ' -EncodedCommand '
+            - ' -enc '
+            - ' -e '
+    condition: selection_img and selection_cli
+falsepositives:
+    - Some admin tools and SCCM scripts use encoded commands legitimately
+level: medium
